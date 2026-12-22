@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
   resolve: {
@@ -43,7 +44,7 @@ export default defineConfig({
     host: 'localhost',
   },
 
-  plugins: [],
+  plugins: [nxReadySignal()],
 
   // Uncomment this if you are using workers.
   // worker: {
