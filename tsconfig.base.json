@@ -17,12 +17,18 @@
     "paths": {
       "@acme/form": ["libs/shared/form/src/index.ts"],
       "@acme/shared-models": ["shared-models/src/index.ts"]
-    }
+    },
+    "strict": false,
+    "noUncheckedSideEffectImports": false,
+    "types": ["*"],
+    "esModuleInterop": false,
+    "ignoreDeprecations": "6.0"
   },
   "exclude": ["node_modules", "tmp"],
   "ts-node": {
     "compilerOptions": {
-      "moduleResolution": "node"
+      "moduleResolution": "node",
+      "ignoreDeprecations": "6.0"
     }
   }
 }
