@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   NotFoundException,
   UnprocessableEntityException,
   Controller,
@@ -32,9 +33,16 @@ export class TicketsController {
   }
 
   @Post()
-  async createTicket(@Body() createDto: { description: string }) {
+  async createTicket(@Body() createDto: { description?: string }) {
     await randomDelay();
-    return this.ticketsService.newTicket(createDto);
+    const description =
+      typeof createDto?.description === 'string'
+        ? createDto.description.trim()
+        : '';
+    if (!description) {
+      throw new BadRequestException('Description is required');
+    }
+    return this.ticketsService.newTicket({ description });
   }
 
   @Put(':ticketId/assign/:userId')

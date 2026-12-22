@@ -8,6 +8,7 @@ export class UsersController {
 
   @Get()
   async getUsers() {
+    await randomDelay();
     return this.usersService.users();
   }
 
