@@ -30,3 +30,4 @@ yarn-error.log*
 .nx/workspace-data
 vite.config.*.timestamp*
 vitest.config.*.timestamp*
+.nx/migrate-runs
