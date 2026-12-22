@@ -6,11 +6,7 @@
   "tags": [],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "outputs": ["{workspaceRoot}/dist/.playwright/client"],
-      "options": {
-        "config": "client/playwright.config.ts"
-      }
+      "outputs": ["{workspaceRoot}/dist/.playwright/client"]
     }
   }
 }
