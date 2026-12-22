@@ -9,27 +9,42 @@ import { TicketForm, TicketFormValues } from '@acme/form';
 interface TicketDetailsWrapperProps {
   tickets: Ticket[];
   users: User[];
-  onSubmit: (values: TicketFormValues) => void;
+  isInitialLoading: boolean;
+  loadError: string | null;
   onUpdate: (values: TicketFormValues) => void;
 }
 
 const TicketDetailsWrapper = ({
   tickets,
   users,
-  onSubmit,
+  isInitialLoading,
+  loadError,
   onUpdate,
 }: TicketDetailsWrapperProps) => {
   const { id } = useParams();
   const ticket = tickets.find((t: Ticket) => t.id === Number(id));
   const [isLoading, setIsLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  if (isInitialLoading && !ticket) {
+    return <p role="status">Loading ticket...</p>;
+  }
+
+  if (loadError && !ticket) {
+    return (
+      <p role="alert" className="text-red-700">
+        {loadError}
+      </p>
+    );
+  }
 
   if (!ticket) {
     return <h2>Ticket not found</h2>;
   }
 
   const handleToggleComplete = async () => {
-    if (!ticket) return;
     setIsLoading(true);
+    setActionError(null);
     try {
       const newCompletedState = !ticket.completed;
       const url = `/api/tickets/${ticket.id}/complete`;
@@ -39,16 +54,18 @@ const TicketDetailsWrapper = ({
       if (response.ok) {
         onUpdate({ ...ticket, completed: newCompletedState });
       } else {
-        console.error('Failed to update ticket completion status');
+        setActionError('Failed to update ticket completion status.');
       }
+    } catch {
+      setActionError('Failed to update ticket completion status.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleAssigneeChange = async (userId: number | null) => {
-    if (!ticket) return;
     setIsLoading(true);
+    setActionError(null);
     try {
       const url =
         userId === null
@@ -60,8 +77,10 @@ const TicketDetailsWrapper = ({
       if (response.ok) {
         onUpdate({ ...ticket, assigneeId: userId });
       } else {
-        console.error('Failed to assign/unassign ticket');
+        setActionError('Failed to update ticket assignee.');
       }
+    } catch {
+      setActionError('Failed to update ticket assignee.');
     } finally {
       setIsLoading(false);
     }
@@ -71,34 +90,67 @@ const TicketDetailsWrapper = ({
     <TicketForm
       initialValues={ticket}
       users={users}
-      onSubmit={(values) => onSubmit({ ...values, id: ticket.id })}
       onToggleComplete={handleToggleComplete}
       onAssigneeChange={handleAssigneeChange}
       isLoading={isLoading}
+      error={actionError}
     />
   );
 };
 
 const App = () => {
   const navigate = useNavigate();
-  const [tickets, setTickets] = useState([] as Ticket[]);
-  const [users, setUsers] = useState([] as User[]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
 
-  // Very basic way to synchronize state with server.
-  // Feel free to use any state/fetch library you want (e.g. react-query, xstate, redux, etc.).
   useEffect(() => {
-    async function fetchTickets() {
-      const data = await fetch('/api/tickets').then();
-      setTickets(await data.json());
+    const controller = new AbortController();
+
+    async function loadData() {
+      setIsInitialLoading(true);
+      setLoadError(null);
+
+      try {
+        const [ticketsResponse, usersResponse] = await Promise.all([
+          fetch('/api/tickets', { signal: controller.signal }),
+          fetch('/api/users', { signal: controller.signal }),
+        ]);
+
+        if (!ticketsResponse.ok || !usersResponse.ok) {
+          throw new Error('Failed to load tickets and users.');
+        }
+
+        const [ticketsData, usersData] = await Promise.all([
+          ticketsResponse.json() as Promise<Ticket[]>,
+          usersResponse.json() as Promise<User[]>,
+        ]);
+
+        if (!controller.signal.aborted) {
+          setTickets(ticketsData);
+          setUsers(usersData);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setLoadError('Failed to load tickets and users.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsInitialLoading(false);
+        }
+      }
     }
 
-    async function fetchUsers() {
-      const data = await fetch('/api/users').then();
-      setUsers(await data.json());
-    }
+    loadData();
 
-    fetchTickets();
-    fetchUsers();
+    return () => {
+      controller.abort();
+    };
   }, []);
 
   const onTicketUpdate = (updatedTicketData: TicketFormValues) => {
@@ -113,16 +165,24 @@ const App = () => {
   };
 
   const onSubmit = async (ticketData: TicketFormValues) => {
-    const response = await fetch('/api/tickets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description: ticketData.description }),
-    });
+    setCreateError(null);
+    try {
+      const response = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: ticketData.description.trim() }),
+      });
 
-    if (response.ok) {
-      const newTicket = await response.json();
-      setTickets([...tickets, newTicket]);
+      if (!response.ok) {
+        setCreateError('Failed to create ticket.');
+        return;
+      }
+
+      const newTicket = (await response.json()) as Ticket;
+      setTickets((currentTickets) => [...currentTickets, newTicket]);
       navigate('/');
+    } catch {
+      setCreateError('Failed to create ticket.');
     }
   };
 
@@ -130,7 +190,17 @@ const App = () => {
     <div className={styles['app']}>
       <h1 className="font-bold text-3xl">Ticketing App</h1>
       <Routes>
-        <Route path="/" element={<Tickets tickets={tickets} users={users} />} />
+        <Route
+          path="/"
+          element={
+            <Tickets
+              tickets={tickets}
+              users={users}
+              isLoading={isInitialLoading}
+              error={loadError}
+            />
+          }
+        />
         <Route
           path="/new"
           element={
@@ -142,6 +212,7 @@ const App = () => {
               }}
               users={users}
               onSubmit={onSubmit}
+              error={createError}
             />
           }
         />
@@ -151,7 +222,8 @@ const App = () => {
             <TicketDetailsWrapper
               tickets={tickets}
               users={users}
-              onSubmit={onSubmit}
+              isInitialLoading={isInitialLoading}
+              loadError={loadError}
               onUpdate={onTicketUpdate}
             />
           }

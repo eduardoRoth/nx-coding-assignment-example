@@ -1,6 +1,6 @@
 import { User } from '@acme/shared-models';
 import { Link } from 'react-router-dom';
-import { Form, Formik, FormikHelpers } from 'formik';
+import { Form, Formik, FormikErrors, FormikHelpers } from 'formik';
 
 export interface TicketFormValues {
   id?: number;
@@ -12,13 +12,14 @@ export interface TicketFormValues {
 export interface TicketFormProps {
   initialValues: TicketFormValues;
   users: User[];
-  onSubmit: (
+  onSubmit?: (
     values: TicketFormValues,
     formikHelpers: FormikHelpers<TicketFormValues>
-  ) => void | Promise<any>;
+  ) => void | Promise<unknown>;
   onToggleComplete?: () => void;
   onAssigneeChange?: (userId: number | null) => void;
   isLoading?: boolean;
+  error?: string | null;
 }
 
 export function TicketForm(props: TicketFormProps) {
@@ -29,39 +30,67 @@ export function TicketForm(props: TicketFormProps) {
     onToggleComplete,
     onAssigneeChange,
     isLoading,
+    error,
   } = props;
+
+  const isExistingTicket = initialValues.id !== undefined;
+
+  const validate = (values: TicketFormValues) => {
+    const errors: FormikErrors<TicketFormValues> = {};
+    if (!isExistingTicket && !values.description.trim()) {
+      errors.description = 'Description is required';
+    }
+    return errors;
+  };
 
   return (
     <Formik
       initialValues={initialValues}
-      onSubmit={onSubmit}
+      validate={validate}
+      onSubmit={onSubmit ?? (() => undefined)}
       enableReinitialize
     >
-      {({ values, handleChange, setFieldValue, isSubmitting }) => {
+      {({ values, errors, touched, handleChange, handleBlur, isSubmitting }) => {
         const disabled = isLoading || isSubmitting;
 
         return (
           <Form className="flex flex-col gap-4">
+            {error && (
+              <p
+                role="alert"
+                className="p-2 text-sm text-red-700 bg-red-100 border border-red-300 rounded"
+              >
+                {error}
+              </p>
+            )}
             <div className="flex flex-col">
               <label htmlFor="description" className="font-bold mb-2">
                 Description
               </label>
-              {initialValues.id ? (
+              {isExistingTicket ? (
                 <p className="p-2 font-mono bg-gray-100 rounded">
                   {values.description}
                 </p>
               ) : (
-                <textarea
-                  id="description"
-                  name="description"
-                  value={values.description}
-                  onChange={handleChange}
-                  className="p-2 border rounded"
-                  disabled={disabled}
-                />
+                <>
+                  <textarea
+                    id="description"
+                    name="description"
+                    value={values.description}
+                    onChange={handleChange}
+                    onBlur={handleBlur}
+                    className="p-2 border rounded"
+                    disabled={disabled}
+                  />
+                  {touched.description && errors.description && (
+                    <p role="alert" className="mt-1 text-sm text-red-600">
+                      {errors.description}
+                    </p>
+                  )}
+                </>
               )}
             </div>
-            {initialValues.id && (
+            {isExistingTicket && (
               <div className="flex flex-col">
                 <label htmlFor="assigneeId" className="font-bold mb-2">
                   Assignee
@@ -89,7 +118,7 @@ export function TicketForm(props: TicketFormProps) {
                       </option>
                     ))}
                   </select>
-                  {values.assigneeId && (
+                  {values.assigneeId !== null && (
                     <button
                       type="button"
                       onClick={() => onAssigneeChange && onAssigneeChange(null)}
@@ -102,7 +131,7 @@ export function TicketForm(props: TicketFormProps) {
                 </div>
               </div>
             )}
-            {initialValues.id && (
+            {isExistingTicket && (
               <button
                 type="button"
                 onClick={onToggleComplete}
@@ -116,7 +145,7 @@ export function TicketForm(props: TicketFormProps) {
                 {values.completed ? 'Completed' : 'Incomplete'}
               </button>
             )}
-            {!initialValues.id && (
+            {!isExistingTicket && (
               <button
                 type="submit"
                 className="bg-blue-500 text-white font-bold py-2 px-4 rounded"

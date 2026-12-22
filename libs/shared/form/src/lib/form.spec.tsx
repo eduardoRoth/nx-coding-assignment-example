@@ -113,4 +113,63 @@ describe('TicketForm', () => {
     await userEvent.click(screen.getByRole('button', { name: /incomplete/i }));
     expect(onToggleComplete).toHaveBeenCalled();
   });
+
+  it('prevents creating a ticket with an empty or whitespace description', async () => {
+    const onSubmit = vi.fn();
+    const initialValues: TicketFormValues = {
+      description: '',
+      assigneeId: null,
+      completed: false,
+    };
+
+    renderWithRouter(
+      <TicketForm
+        initialValues={initialValues}
+        users={users}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await userEvent.type(screen.getByLabelText(/description/i), '   ');
+    await userEvent.click(
+      screen.getByRole('button', { name: /create ticket/i })
+    );
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText(/description is required/i)).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('disables controls when loading and renders error messages', () => {
+    const initialValues: TicketFormValues = {
+      id: 1,
+      description: 'Test Ticket',
+      assigneeId: 1,
+      completed: false,
+    };
+
+    renderWithRouter(
+      <TicketForm
+        initialValues={initialValues}
+        users={users}
+        isLoading
+        error="Failed to save changes."
+      />
+    );
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Failed to save changes.'
+    );
+    expect(
+      (screen.getByLabelText(/assignee/i) as HTMLSelectElement).disabled
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: /unassign/i }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: /incomplete/i }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+  });
 });
