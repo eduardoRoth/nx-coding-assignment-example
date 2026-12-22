@@ -6,24 +6,9 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/webpack:webpack",
-      "outputs": ["{options.outputPath}"],
-      "options": {
-        "outputPath": "dist/server",
-        "main": "server/src/main.ts",
-        "tsConfig": "server/tsconfig.app.json",
-        "assets": ["server/src/assets"],
-        "target": "node",
-        "compiler": "tsc",
-        "webpackConfig": "server/webpack.config.js"
-      },
+      "outputs": ["{workspaceRoot}/dist/server"],
       "configurations": {
-        "production": {
-          "optimization": true,
-          "extractLicenses": true,
-          "inspect": false,
-          "fileReplacements": []
-        }
+        "production": {}
       }
     },
     "serve": {
